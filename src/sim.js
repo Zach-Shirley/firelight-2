@@ -37,7 +37,7 @@ export function newGame(o = {}) {
     tally: { trips: 0, logs: 0, watched: 0, chased: 0, burned: 0, turned: 0, let: 0, ate: 0, deepest: 0, narrow: 0 },
   };
   // a whole game: the nights it holds, and a wood that stays picked over from one night to the next
-  if (o.mode) { S.mode = o.mode; S.nights = MODES[o.mode].nights; S.i = 0; S.night = S.nights[0]; S.forest = MODES[o.mode].forest.slice(); S.trust = 0; S.kept = []; S.diff = DIFFS[o.diff] ? o.diff : 'normal'; S.ch = CHALLENGES[o.ch] ? o.ch : null; S.forest = S.forest.map((n) => Math.min(n, D(S).trees)); if (S.ch === 'noVisitors' || S.ch === 'noLantern') { S.axe = true; S.traps.push({ since: 40, uses: 3 }); } if (S.ch === 'oneTrap') S.traps.push({ since: 40, uses: 3 }); }
+  if (o.mode) { S.mode = o.mode; S.nights = MODES[o.mode].nights; S.i = 0; S.night = S.nights[0]; S.forest = MODES[o.mode].forest.slice(); S.trust = 0; S.kept = []; S.diff = DIFFS[o.diff] ? o.diff : 'normal'; S.ch = CHALLENGES[o.ch] ? o.ch : null; S.forest = S.forest.map((n) => Math.min(n, D(S).trees)); if (S.ch === 'oneTrap' || S.ch === 'noShed') S.axe = true; if (S.ch === 'noVisitors') { S.axe = true; S.traps.push({ since: 40, uses: 3 }); } if (S.ch === 'oneTrap') S.traps.push({ since: 40, uses: 3 }); }
   startNight(S);
   return S;
 }
@@ -51,18 +51,18 @@ export const MODES = {
 export const DIFFS = {
   normal: { name: 'the winter', burn: 1, day: 0, hunger: 1, quick: 1, trees: 4 },
   hard: { name: 'a hard winter', burn: 1.05, day: 1, hunger: 1.08, quick: 1.2, trees: 4, about: 'the fire eats faster, the house wants more wood by day, and nothing waits for you.' },
-  worst: { name: 'the worst winter', burn: 1.12, day: 2, hunger: 1.12, quick: 1.4, trees: 4, about: 'less of everything, except them.' },
+  worst: { name: 'the worst winter', burn: 1.12, day: 2, hunger: 1.12, quick: 1.4, trees: 4, about: 'less of everything, except them. no button lights up to save you: put your hand on the thing itself.' },
 };
 export const D = (S) => DIFFS[S.diff] || DIFFS.normal;
 // one thing done without, for the whole of a game. it is worth more if you get to the end of it
 export const CHALLENGES = {
-  noShed: { name: 'no woodshed', about: 'the pile, and what will fit on the porch.', mult: 1.3 },
+  noShed: { name: 'no woodshed', about: 'the pile, and what will fit on the porch. but you have an axe.', mult: 1.3 },
   noBoards: { name: 'nothing on the window', about: 'you will never put a board up.', mult: 1.1 },
-  noLantern: { name: 'no lantern', about: 'you never see how many shadows are under the door. you do have an axe.', mult: 1.3 },
-  oneTrap: { name: 'one trap', about: 'one good one, and never another.', mult: 1.35 },
-  noVisitors: { name: 'nobody knocks', about: 'no woodcutter, no trader, and not her. you do have an axe.', mult: 1.4 },
+  noLantern: { name: 'no lantern', about: 'you never see how many shadows are under the door. listen instead.', mult: 1.15 },
+  oneTrap: { name: 'one trap', about: 'one good one, and never another. but you have an axe.', mult: 1.15 },
+  noVisitors: { name: 'nobody knocks', about: 'no woodcutter, no trader, no stranger. but you have an axe.', mult: 1.4 },
   shortDays: { name: 'short days', about: 'time for one thing before dark, not two.', mult: 1.35 },
-  noWords: { name: 'no words', about: 'nothing is written down for you. watch, and listen.', mult: 1.25 },
+  noWords: { name: 'no words', about: 'nothing is written down, and no button lights up. watch, listen, and touch the thing itself.', mult: 1.25 },
 };
 // how much harder the cold pulls on the fire: a little more every night of a whole game
 export const winter = (S) => (S.mode ? 1 + 0.05 * S.i * (7 / S.nights.length) : 1);
@@ -342,6 +342,8 @@ function comeHome(S, found) {
 /* ------------------------------------------------------------- the door */
 function nextKnock(S) { S.knockT = between(S, 42, 74); }
 const alone = (S) => S.ch === 'noVisitors';
+// everyone knocks their own way. from the second night, the things that look like people have learned to walk, but not to count
+export const KNOCKS = { stranger: 1, trader: 2, woodcutter: 3 };
 function startKnock(S) {
   const pool = [], first = !S.knocks; S.knocks = (S.knocks || 0) + 1;
   if (S.stranger.state === 'none') pool.push('stranger', 'stranger');
@@ -352,7 +354,7 @@ function startKnock(S) {
   const as = pick(S, pool.length ? pool : ['woodcutter']);
   // people crunch up through the snow before they knock. things that only look like people were already there.
   const steps = !mimic || S.night > 1;
-  S.knock = { who: mimic ? 'mimic' : as, as, phase: steps ? 'coming' : 'silent', t: 2.6, feet: mimic ? pick(S, [1, 3]) : 2 };
+  S.knock = { who: mimic ? 'mimic' : as, as, phase: steps ? 'coming' : 'silent', t: 2.6, feet: mimic ? pick(S, [1, 3]) : 2, n: KNOCKS[as] + (mimic && steps ? 1 : 0) };
   say(S, steps ? 'stepsToDoor' : 'nothingAtDoor');
 }
 function endKnock(S, refused) {
@@ -366,7 +368,7 @@ function openDoor(S) {
   say(S, 'doorOpens', { who: k.who, as: k.as });
   if (k.who === 'moon') { die(S, 'moon', k.as === 'morning' ? 'falseDawn' : 'moonDoor'); return true; }
   if (k.who === 'caller') { answered(S, 'door'); return true; }
-  if (k.who === 'mimic') { die(S, 'mimic', S.lantern ? 'mimicFeet' : 'mimic'); return true; }
+  if (k.who === 'mimic') { die(S, 'mimic', S.lantern ? 'mimicFeet' : k.n > KNOCKS[k.as] ? 'mimicCount' : 'mimic'); return true; }
   S.tally.let++; S.met[k.who] = true; if (has(S, 'goblins')) letIn(S, 1, 'legs');
   if (k.who === 'stranger') S.stranger = { state: 'in', hunger: 0, t: 0, asked: 0 };
   else S.dialog = { who: k.who, offers: OFFERS[k.who] };
@@ -550,7 +552,7 @@ export function step(S, dt) {
   if (S.out) { stepOutside(S, dt); if (S.over) return; }
   // nothing at all: when it has been quiet too long, something that might be something
   const calm = !S.out && !S.knock && !S.dialog && S.her.phase === 'away' && S.hatch.phase === 'away' && S.big.phase === 'away' && S.gale.phase === 'away' && S.lit && !has(S, 'moon') && !S.moon.bolt;
-  if (calm) { S.omenT -= dt; if (S.omenT <= 0) { say(S, 'omen', { kind: pick(S, has(S, 'caller') ? ['roof', 'breath'] : ['handle', 'passes', 'roof', 'dip', 'hush', 'breath']) }); S.omenT = between(S, 26, 55); } }
+  if (calm) { S.omenT -= dt; if (S.omenT <= 0) { say(S, 'omen', { kind: pick(S, has(S, 'caller') ? ['roof', 'breath'] : ['handle', 'passes', 'passes', 'roof', 'dip', 'hush', 'breath']) }); S.omenT = between(S, 17, 36); } }
   if (S.t >= NIGHT) { S.phase = 'dawn'; S.knock = S.dialog = S.out = null; S.her.phase = 'away'; S.score = score(S); say(S, 'dawn'); }
 }
 
@@ -559,11 +561,13 @@ function die(S, cause, why) { S.over = { cause, why, t: S.t, night: S.night }; S
 /* ------------------------------------------------------------- the days between */
 // Two things get done before dark. Wood cut by day comes out of the same wood you walk into at night.
 export const DAYS = {
-  cut: { can: (S) => S.forest.some((n) => n > 0), do: (S) => { let n = 0; for (let k = 0, d = DEEPEST; k < 2 && d > 0;) { if (S.forest[d] > 0) { S.forest[d]--; n += yieldAt(S, d); k++; } else d--; } stow(S, n); return { n }; } },
+  cut: { can: (S) => S.forest.some((n) => n > 0), do: (S) => { let n = 0; for (let k = 0, d = DEEPEST; k < 2 && d > 0;) { if (S.forest[d] > 0) { S.forest[d]--; S.felled = S.felled || [0, 0, 0, 0, 0, 0]; S.felled[d]++; n += yieldAt(S, d); k++; } else d--; } stow(S, n); return { n }; } },
   traps: { can: () => true, do: (S) => { const had = S.traps.length, n = 1 + had; for (let i = 0; i < n; i++) S.cooked.push(330); const blood = had ? 1 + (had > 2 ? 1 : 0) : 0; S.blood += blood; S.traps = (S.ch === 'oneTrap' ? [0] : [0, 1]).map(() => ({ since: 30, uses: 3 })); return { n, blood }; } },
   mend: { can: (S) => S.boards < 3 && S.ch !== 'noBoards' && S.wood + S.porch + (S.shed || 0) >= 2, do: (S) => { spend(S, 2); S.boards = 3; return {}; } },
   sit: { can: (S) => S.stranger.state === 'in' && S.sat !== S.night, do: (S) => { S.trust++; S.sat = S.night; S.stranger.hunger = Math.max(0, S.stranger.hunger - 60); return { next: S.nights[S.i + 1] }; } },
 };
+// something left tracks. following them is never what you need most, and it is always the only way to know
+DAYS.follow = { can: (S) => S.nights[S.i + 1] > 1, do: (S) => { const k = S.nights[S.i + 1], f = { 2: { blood: 2 }, 3: { logs: 7 }, 4: { meat: 2, blood: 1 }, 5: { logs: 5, meat: 1 }, 6: { logs: 9 }, 7: { blood: 3 } }[k] || {}; if (f.logs) stow(S, f.logs); S.blood += f.blood || 0; for (let i = 0; i < (f.meat || 0); i++) S.cooked.push(300); return { next: k, ...f }; } };
 function spend(S, n) { for (const k of ['porch', 'shed', 'wood']) { const m = Math.min(n, S[k] || 0); if (m) { S[k] -= m; n -= m; } } return n; }
 export const lastNight = (S) => !S.mode || S.i >= S.nights.length - 1;
 export function startDay(S) {

@@ -1,0 +1,49 @@
+// The last shot. You go up through the smoke hole and keep going, and see where you have been. One picture, worked out
+// a pixel at a time: snow, trees from above, a roof with a light in it, your tracks, and whatever else is out there.
+import { W, H } from './light.js';
+const FS = `precision highp float; varying vec2 v; uniform float s, time, light, other, ring, trail, loop, globe, dawn, veilk, red; uniform vec4 walks; uniform vec2 pan; uniform float near;
+float h1(float n){ return fract(sin(n*12.9898)*43758.5453); } float h2(vec2 p){ p = mod(p, 997.); return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+float bayer(vec2 q){ vec2 a = mod(floor(q),4.); float x = a.x, y = a.y; float r = mod(x,2.)*2.+mod(y,2.)*3.-4.*mod(x,2.)*mod(y,2.); float t = floor(x/2.)*2.+floor(y/2.)*3.-4.*floor(x/2.)*floor(y/2.); return (r*4.+t+.5)/16.-.5; }
+float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p-a, d = b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.)); }
+float wave(float y){ return sin(y*.31)*.9*min(1.,max(0.,y/4.)); }
+// a roof seen from above: ridge, snow, a smoke hole with the fire under it. returns colour, and how sure it is
+vec4 roof(vec2 p, float lit, float bare){ vec2 q = abs(p)-vec2(3.6,2.7); if (max(q.x,q.y) > 0.) return vec4(0.); float side = p.y > 0. ? .62 : 1.; float pl = step(.5,fract(p.x*1.6)); vec3 c = mix(vec3(.17,.12,.10),vec3(.155,.195,.295),bare*step(.16+.5*step(max(q.x,q.y),-9.)+.55*smoothstep(1.5,.55,length((p-vec2(.3,.2))*vec2(1.,1.2))),n2(p*vec2(.9,2.6)+3.)*.55+.32))*side*(.90+.10*pl); if (abs(p.y) < .13) c *= .55; float d = length((p-vec2(.3,.2))*vec2(1.,1.1)); if (d < .5) c = mix(vec3(.02),vec3(1.7,.75,.22)*(1.15-d),lit); else if (d < .68) c = vec3(.09,.08,.09); return vec4(c,1.); }
+// everything on the ground at p. px is how much ground one pixel covers
+vec3 land(vec2 p, float px, float lit, float mine, float clearing){
+  float b = n2(p*.35)*.55+n2(p*1.3)*.3+n2(p*4.)*.15; vec3 snow = vec3(.062,.086,.160)*(.62+.5*b); vec3 em = vec3(0.); float rr = length(p);
+  if (mine > .5) {
+    // your tracks: out to as deep as you went, once for every time you went there
+    float m = 9.; for (int i = 0; i < 4; i++) { float dp = i == 0 ? walks.x : i == 1 ? walks.y : i == 2 ? walks.z : walks.w; if (dp < .5) continue; float o = (float(i)-1.5)*.42; if (p.y > 2.6 && p.y < 2.6+dp) m = min(m, abs(p.x-1.5-wave(p.y)*1.2-o*(1.+.3*sin(p.y*.8+float(i))))); }
+    if (p.y > -2. && p.y < 3.2 && p.x > 3.6 && p.x < 5.6) m = min(m, abs(p.x-4.5-.3*sin(p.y*2.)));
+    float dots = px < .16 ? step(.45,fract(p.y*1.15+step(0.,sin(p.x*9.))*.5)) : .6; snow *= 1.-.72*smoothstep(.17+px*.75,.07,m)*dots;
+    if (loop > 0.) { float a = atan(p.y,p.x), R = 19.+3.*sin(a*3.+1.)+1.4*sin(a*7.); float k = fract((a-1.2)/6.28318+1.), L = abs(rr-R); if (k > loop) L = 9.; float inn = seg(p,vec2(-13.,-14.),vec2(-1.6,-2.7)); if (loop < .97) inn = 9.; float outp = seg(p,vec2(1.5,2.7),vec2(6.5,17.5)); L = min(L, min(inn,outp)); snow *= 1.-.93*smoothstep(.42+px*1.1,.14,L)*(px < .24 ? step(.4,fract((rr*.3+a*R)*1.1)) : .75); }
+    if (ring > 0.) { float e = rr-9.5-.35*n2(p*2.); snow = mix(snow, vec3(.045,.04,.05)*(.8+.5*n2(p*5.)), smoothstep(.0,-.15,e)*ring); float a = atan(p.y,p.x), id = floor(a*13.), q = fract(a*13.)-.5+.13*sin(rr*1.7+h1(id)*6.)+(step(.5,fract(rr*.55+h1(id)*3.))-.5)*.16; float far = 11.+h1(id)*26.; if (e > .05 && rr < far) { float w = abs(q)*rr/13.; snow *= 1.-.7*ring*smoothstep(.2+px*.6,.07,w)*(px < .2 ? step(.55,fract(rr*1.1+h1(id)*3.)) : .8); } }
+    if (trail > 0.) { float len = trail*150.; float w = p.x-1.5-wave(p.y)*1.4-p.y*.11; float b2 = 1.1+.5*n2(vec2(p.y*.6,2.)); if (p.y > 2.6 && p.y < len) { float k = smoothstep(b2+px*.5,b2-.5,abs(w)); snow = mix(snow,vec3(.05,.035,.03),k); em += vec3(1.25,.36,.08)*k*step(.55+.35*clamp((len-p.y)/70.,0.,1.),n2(p*2.4+vec2(0.,time*.25))); } vec2 hd = p-vec2(1.5+wave(len)*1.4+len*.11,len); em += vec3(1.6,.75,.25)*(.5/(.35+dot(hd,hd)*.6))*(.85+.15*sin(time*9.)); }
+    // light on the snow from the window and the door
+    vec2 q = p-vec2(-1.5,3.4); em += vec3(.95,.40,.11)*lit*exp(-dot(q,q)*.10)*step(2.6,p.y); em += vec3(.16,.065,.02)*lit*exp(-rr*rr*.012);
+  }
+  vec3 col = snow; 
+  // trees. close to, each one is a ring of boughs with snow on; far off they are only a texture
+  float keep = clearing; vec2 cell = floor(p/1.9); float bestH = 0.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = cell+vec2(float(i),float(j)); float r = h2(g+13.); vec2 c = (g+.5+(vec2(h2(g+3.),h2(g+7.))-.5)*.8)*1.9; float rc = length(c); if (rc < keep+1.5*n2(c*.4)) continue; if (r > .80) continue; if (mine > .5 && c.y > 0. && c.y < 22. && abs(c.x-1.5-wave(c.y)*1.2) < 1.5) continue; if (mine > .5 && trail > 0. && c.y > 0. && c.y < trail*150. && abs(c.x-1.5-wave(c.y)*1.4-c.y*.11) < 1.7) continue; if (mine > .5 && ring > 0. && rc < 11.) continue; if (mine > .5 && loop > 0.) { float ca = atan(c.y,c.x); if (abs(rc-19.-3.*sin(ca*3.+1.)-1.4*sin(ca*7.)) < 1.5 || seg(c,vec2(-13.,-14.),vec2(-1.6,-2.7)) < 1.5) continue; }
+    float R = .75+.6*r; vec2 d = p-c; float l = length(d); vec2 sh = p-c-vec2(.55,.5); if (length(sh) < R*.95 && bestH < .01) col = mix(col, col*.40, .8); if (l > R) continue; float hh = R-l+r*.2; if (hh < bestH) continue; bestH = hh; float an = atan(d.y,d.x), sp = .5+.5*sin(an*(6.+floor(r*4.))+r*40.+n2(p*5.)*2.4); float cap = step(.50+l/R*.32,sp*.55+n2(p*3.+r*9.)*.6); vec3 t = mix(vec3(.008,.014,.020),vec3(.10,.135,.225),cap*(1.-.75*smoothstep(.25,.9,px))); t *= .62+.55*dot(normalize(d+.001),vec2(-.6,-.75)); t = max(t,vec3(.006,.009,.015)); if (mine > .5) t += vec3(.8,.32,.08)*lit*exp(-rc*rc*.012)*max(0.,dot(normalize(-c),normalize(d+.001)))*.7; col = t; }
+  vec4 rf = roof(p, mine > .5 ? lit : 0., 1.); if (rf.a > .5) { col = rf.rgb; em *= 0.; } else if (abs(p.x-.5) < 3.7 && abs(p.y-.7) < 2.9) col *= .5;
+  return col+em; }
+void main(){
+  vec2 R = vec2(${W}.,${H}.), q = floor(v*R)+.5-R*.5; vec2 p = q/s+pan; p.y = -p.y*-1.; float px = 1./s; vec3 col = land(p, px, light, 1., 6.4);
+  // the others. every so often in the forest, a clearing like yours, and a roof
+  if (other > 0.) { vec2 C = vec2(46.,40.), g = floor(p/C+.5); if (abs(g.x)+abs(g.y) > .5) { float r = h2(g+51.); vec2 c = (g+(vec2(r,h2(g+77.))-.5)*.5)*C; vec2 d = p-c; float l = length(d); float a = r*6.28; vec2 e = vec2(d.x*cos(a)+d.y*sin(a),-d.x*sin(a)+d.y*cos(a)); float on = (abs(g.x-1.) < .1 && abs(g.y) < .1) ? smoothstep(.55,.62,other) : (other > .75 ? step(h2(g+91.),(other-.75)*3.4) : 0.); if (l < 7.+1.6*n2(c+d*.4)) { col = vec3(.062,.086,.160)*(.66+.42*n2(p*.6)); vec4 rf = roof(e,on,1.); if (rf.a > .5) col = rf.rgb; else if (l < 5.) col *= .8; col += vec3(.8,.34,.09)*on*exp(-l*l*.045); } if (on > 0.) col += vec3(1.2,.5,.15)*on*max(0.,1.-l*s*.12)*.9; } }
+  col += vec3(1.3,.55,.16)*light*step(px,1.2)*smoothstep(.12,.5,px)*max(0.,1.-length((p-vec2(.3,.2))*s)*.14)*.8;
+  // the glass it all stands in, and what the glass stands in
+  if (globe > 0.) { float G = 92., l = length(p); if (l > G) { vec2 b = (p-vec2(0.,0.))/15.; col = land(b+vec2(-9.5,-4.), px/15., 0., 0., 15.5)*.95; vec2 e = b-vec2(12.,3.5); vec4 rf = roof(e/1.6,1.,1.); if (rf.a > .5) col = rf.rgb; col += vec3(.26,.11,.03)*exp(-dot(e,e)*.012); float gl = (l-G)/15.; if (gl < .55) col = mix(vec3(.10,.07,.06),vec3(.30,.19,.12),step(.27,gl))*(1.+.3*sin(atan(p.y,p.x)*3.+2.)); col *= 1.-.55*smoothstep(1.6,.5,length(b-vec2(.6,.7))-5.7); vec2 y = b-vec2(5.2,8.8); if (length(y*vec2(1.,.8)) < .75) col = vec3(.05,.045,.06)+vec3(.35,.16,.06)*step(.2,y.x-y.y*.3); float yy = length(y-vec2(0.,-.1)); if (yy < .34) col = vec3(.13,.09,.07); } else { float k = l/G; col = mix(col, vec3(.30,.38,.55)*.6, smoothstep(.90,1.,k)*.8*globe); vec2 hl = p/G-vec2(-.5,-.58); col += vec3(.35,.42,.55)*.5*globe*smoothstep(.16,.05,length(hl*vec2(1.,2.2)*mat2(.76,-.65,.65,.76))); } }
+  col = mix(col, col*vec3(1.75,1.25,1.05)+vec3(.05,.025,.02), dawn); col = mix(col, vec3(dot(col,vec3(.33)))*vec3(1.4,.35,.3), red);
+  // smoke going past, and snow
+  float sm = n2(vec2(q.x*.03-time*.35,q.y*.045+time*.22))*n2(q*.09+time*.3); col += vec3(.17,.17,.20)*smoothstep(.36,.75,sm)*near; for (int i = 0; i < 2; i++) { float f = float(i); vec2 u = floor(v*R)/(1.+f)+vec2(time*(7.+5.*f),time*(9.+6.*f)); vec2 g = floor(u/vec2(19.,17.)); float r = h2(g+f*71.); vec2 o = (g+vec2(h1(r*91.),h1(r*47.)))*vec2(19.,17.); if (r < .35 && length(floor(u)-floor(o)) < .6 && globe < .5) col += .22; }
+  vec2 e = v-.5; col *= max(.1,1.-dot(e,e)*1.5); col *= 1.-veilk; float l = max(max(col.r,col.g),col.b)+1e-5, z = pow(l/(1.+l*.45)*1.3,.4545); z = floor(z*17.+bayer(floor(v*R))*.85+.5)/17.; gl_FragColor = vec4(pow(col/l,vec3(.4545))*z,1.); }`;
+export function makeAbove(gl, VS) {
+  const sh = (t, x) => { const o = gl.createShader(t); gl.shaderSource(o, x); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('above: ' + gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('above: ' + gl.getProgramInfoLog(pr));
+  const U = {}, u = (n) => (n in U ? U[n] : (U[n] = gl.getUniformLocation(pr, n)));
+  return { draw(f) { gl.useProgram(pr); for (const k of ['s', 'time', 'light', 'other', 'ring', 'trail', 'loop', 'globe', 'dawn', 'veilk', 'near', 'red']) gl.uniform1f(u(k), f[k] || 0); gl.uniform4fv(u('walks'), f.walks || [0, 0, 0, 0]); gl.uniform2fv(u('pan'), f.pan || [0, 0]); gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+}

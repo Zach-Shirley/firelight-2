@@ -37,13 +37,13 @@ export function newGame(o = {}) {
     tally: { trips: 0, logs: 0, watched: 0, chased: 0, burned: 0, turned: 0, let: 0, ate: 0, deepest: 0, narrow: 0 },
   };
   // a whole game: the nights it holds, and a wood that stays picked over from one night to the next
-  if (o.mode) { S.mode = o.mode; S.nights = MODES[o.mode].nights; S.i = 0; S.night = S.nights[0]; S.forest = MODES[o.mode].forest.slice(); S.trust = 0; S.kept = []; S.diff = DIFFS[o.diff] ? o.diff : 'normal'; S.ch = CHALLENGES[o.ch] ? o.ch : null; S.forest = S.forest.map((n) => Math.min(n, D(S).trees)); if (S.ch === 'oneTrap' || S.ch === 'noShed') S.axe = true; if (S.ch === 'noVisitors') { S.axe = true; S.traps.push({ since: 40, uses: 3 }); } if (S.ch === 'oneTrap') S.traps.push({ since: 40, uses: 3 }); }
+  if (o.mode) { S.mode = o.mode; S.nights = MODES[o.mode].nights; S.i = 0; S.night = S.nights[0]; S.forest = MODES[o.mode].forest.slice(); S.trust = 0; S.kept = []; S.diff = DIFFS[o.diff] ? o.diff : 'normal'; S.ch = CHALLENGES[o.ch] ? o.ch : null; S.forest = S.forest.map((n) => Math.min(n, D(S).trees));  if (S.ch === 'noVisitors' && S.nights.length < 5) S.axe = true; if (S.ch === 'oneTrap') S.traps.push({ since: 40, uses: 3 }); }
   startNight(S);
   return S;
 }
 export const MODES = {
-  seven: { nights: [1, 2, 3, 4, 5, 6, 7], forest: [0, 4, 4, 4, 4, 4], grow: [0, 0, 1, 1, 2, 3], day: 6 },
-  three: { nights: [1, 3, 7], forest: [0, 4, 4, 4, 4, 4], grow: [0, 0, 0, 1, 2, 2], day: 10 },
+  seven: { nights: [1, 2, 3, 4, 5, 6, 7], forest: [0, 4, 4, 4, 4, 4], grow: [0, 0, 0, 1, 2, 2], day: 12 },
+  three: { nights: [1, 3, 7], forest: [0, 4, 4, 4, 4, 4], grow: [0, 0, 0, 0, 1, 2], day: 6 },
 };
 // Harder winters, for people who have seen all seven nights. Nothing new is hidden in them: less wood, less food, less time.
 // burn: how fast the fire eats. day: logs the house burns by day. wood: what a tree gives. hunger. quick: how fast things that
@@ -56,11 +56,11 @@ export const DIFFS = {
 export const D = (S) => DIFFS[S.diff] || DIFFS.normal;
 // one thing done without, for the whole of a game. it is worth more if you get to the end of it
 export const CHALLENGES = {
-  noShed: { name: 'no woodshed', about: 'the pile, and what will fit on the porch. but you have an axe.', mult: 1.3 },
+  noShed: { name: 'no woodshed', about: 'the pile, and what will fit on the porch.', mult: 1.3 },
   noBoards: { name: 'nothing on the window', about: 'you will never put a board up.', mult: 1.1 },
   noLantern: { name: 'no lantern', about: 'you never see how many shadows are under the door. listen instead.', mult: 1.15 },
-  oneTrap: { name: 'one trap', about: 'one good one, and never another. but you have an axe.', mult: 1.15 },
-  noVisitors: { name: 'nobody knocks', about: 'no woodcutter, no trader, no stranger. but you have an axe.', mult: 1.4 },
+  oneTrap: { name: 'one trap', about: 'one good one, and never another.', mult: 1.25 },
+  noVisitors: { name: 'nobody knocks', about: 'nobody at all comes up the path. there is an axe in the snow, and you find it in time.', mult: 1.4 },
   shortDays: { name: 'short days', about: 'time for one thing before dark, not two.', mult: 1.35 },
   noWords: { name: 'no words', about: 'nothing is written down, and no button lights up. watch, listen, and touch the thing itself.', mult: 1.25 },
 };
@@ -68,7 +68,7 @@ export const CHALLENGES = {
 export const winter = (S) => (S.mode ? 1 + 0.05 * S.i * (7 / S.nights.length) : 1);
 
 export function startNight(S) {
-  S.phase = 'night'; S.t = 0; S.out = null; S.dialog = null; S.knock = null;
+  S.phase = 'night'; S.t = 0; S.fell = 0; S.out = null; S.dialog = null; S.knock = null;
   S.knockT = between(S, 38, 60);
   S.her = { phase: 'away', t: between(S, 20, 45) };        // counts down only once her hour has come
   S.omenT = between(S, 24, 40);
@@ -88,7 +88,7 @@ export const has = (S, k) => S.night === 7 ? !!LASTNIGHT[k] && !(S.nights && S.n
 // a fair hand for starting partway in, to try a night out
 export function kit(S) {
   const n = S.night; if (n < 2) return S;
-  Object.assign(S, { wood: 9, shed: 5, blood: 2 + (n >> 1), boards: 3, lantern: true, axe: true, belly: 3.5, met: { trader: true }, glass: false }); if (n === 6) S.boards = 0; S.stranger.state = 'in';
+  Object.assign(S, { wood: 9, shed: 5, blood: 2 + (n >> 1), boards: 3, lantern: true, axe: true, belly: 3.5, met: { trader: n }, glass: false }); if (n === 6) S.boards = 0; S.stranger.state = 'in';
   for (let i = 0; i < 3; i++) S.cooked.push(300 + i * 9); for (let i = 0; i < 2; i++) S.traps.push({ since: 40, uses: 3 }); return S;
 }
 
@@ -327,7 +327,7 @@ function comeHome(S, found) {
   if (o.kind === 'woods' && !found) (S.walks ||= []).push(o.far || 1); S.tally.logs += o.kind === 'woods' ? o.load : 0;
   const got = { strips: 0, blood: 0 };
   if (o.kind === 'woods') for (const tr of S.traps) {
-    if (!chance(S, S.ch === 'oneTrap' ? clamp(tr.since / 50, 0, 0.95) : clamp(tr.since / 85, 0, 0.8))) continue;
+    if (!chance(S, S.ch === 'oneTrap' ? clamp(tr.since / 110, 0, 0.75) : clamp(tr.since / 85, 0, 0.8))) continue;
     tr.since = 0; if (S.ch !== 'oneTrap') tr.uses--;
     const n = chance(S, 0.5) ? 2 : 1; got.strips += n; for (let i = 0; i < n; i++) S.raw.push(150);
     if (chance(S, 0.55)) got.blood++;
@@ -340,15 +340,16 @@ function comeHome(S, found) {
 }
 
 /* ------------------------------------------------------------- the door */
-function nextKnock(S) { S.knockT = between(S, 42, 74); }
+function nextKnock(S) { S.knockT = S.mode ? between(S, 88, 140) : between(S, 42, 74); }
 const alone = (S) => S.ch === 'noVisitors';
 // everyone knocks their own way. from the second night, the things that look like people have learned to walk, but not to count
-export const KNOCKS = { stranger: 1, trader: 2, woodcutter: 3 };
+export const KNOCKS = { stranger: 1, trader: 2, woodcutter: 3, widow: 5 };
 function startKnock(S) {
   const pool = [], first = !S.knocks; S.knocks = (S.knocks || 0) + 1;
   if (S.stranger.state === 'none') pool.push('stranger', 'stranger');
-  if (hour(S) > 0.8) pool.push('woodcutter');
-  if (hour(S) > 2 && !S.met.trader) pool.push('trader');
+  if (hour(S) > 0.8 && !(S.mode && S.met.woodcutter === S.night)) pool.push('woodcutter');
+  if (hour(S) > 1.6 && !(S.met.trader > S.night - 3)) pool.push('trader');
+  if (S.night > 1 && hour(S) > 1 && S.met.widow !== S.night) pool.push('widow');
   // the first to come is always a person, and you hear them come: that is what the next one gets measured against
   const mimic = !first && hour(S) > 0.9 && chance(S, S.night > 1 ? 0.55 : 0.45);
   const as = pick(S, pool.length ? pool : ['woodcutter']);
@@ -369,7 +370,7 @@ function openDoor(S) {
   if (k.who === 'moon') { die(S, 'moon', k.as === 'morning' ? 'falseDawn' : 'moonDoor'); return true; }
   if (k.who === 'caller') { answered(S, 'door'); return true; }
   if (k.who === 'mimic') { die(S, 'mimic', S.lantern ? 'mimicFeet' : k.n > KNOCKS[k.as] ? 'mimicCount' : 'mimic'); return true; }
-  S.tally.let++; S.met[k.who] = true; if (has(S, 'goblins')) letIn(S, 1, 'legs');
+  S.tally.let++; S.met[k.who] = S.night; if (has(S, 'goblins')) letIn(S, 1, 'legs');
   if (k.who === 'stranger') S.stranger = { state: 'in', hunger: 0, t: 0, asked: 0 };
   else S.dialog = { who: k.who, offers: OFFERS[k.who] };
   return true;
@@ -383,6 +384,10 @@ export const OFFERS = {
   trader: [
     { id: 't1', text: 'two blood for four strips, dried', can: (S) => S.blood >= 2, do: (S) => { S.blood -= 2; S.cooked.push(500, 500, 500, 500); } },
     { id: 't2', text: 'three strips for three jars of blood', can: (S) => food(S) >= 3, do: (S) => { takeFood(S, 3); S.blood += 3; } },
+  ],
+  widow: [                                                   // blood is worth something to somebody, every night
+    { id: 'o1', text: 'three jars of blood for six logs off her sledge', can: (S) => S.blood >= 3, do: (S) => { S.blood -= 3; stow(S, 6); } },
+    { id: 'o2', text: 'one strip, and she sits a while on your step', can: (S) => food(S) >= 1, do: (S) => { takeFood(S, 1); S.her.t += 55; S.hatch.t += 55; } },
   ],
 };
 function takeFood(S, n) { while (n-- > 0) (S.cooked.length ? S.cooked : S.raw).shift(); }
@@ -425,6 +430,8 @@ function stepMoon(S, dt) {
   else { m.boltT -= dt; if (m.boltT <= 0 && (!S.knock || m.n > 2) && S.her.phase === 'away' && S.hatch.phase === 'away') { m.bolt = BOLT; say(S, 'boltSlides'); return; } }
   if (!S.knock) { m.t -= dt; if (m.t <= 0 && !m.bolt && S.her.phase === 'away' && S.hatch.phase === 'away') { const v = VOICES[m.n++ % VOICES.length]; if (v.startsWith('inside') && S.stranger.state !== 'in') { m.t = 1; return; } m.t = between(S, 9, 15); S.knock = { who: 'moon', as: v, phase: 'waiting', t: 9, feet: 2, fake: true }; say(S, 'knock', { as: v, feet: 2 }); } }
 }
+// the old things come less often once there are new ones
+const seldom = (S) => (S.mode ? 1 + 0.16 * Math.max(0, S.i - 2) : 1);
 function stepHatch(S, dt) {
   const h = S.hatch; h.t -= h.phase === 'lift' ? dt * D(S).quick : dt; if (h.t > 0) return;
   if (h.phase === 'away') { if (S.out || S.her.phase !== 'away' || (S.knock && (S.knock.fake || S.t < NIGHT * 0.3)) || S.dialog || S.gale.phase !== 'away' || S.gob.latch || S.gob.in.length || S.big.phase !== 'away') { h.t = 3; return; } S.lifts = (S.lifts || 0) + 1; S.hatch = { phase: 'creak', t: between(S, 1.8, 3.2) }; say(S, 'hatchCreak'); }
@@ -435,7 +442,7 @@ function stepHatch(S, dt) {
     const n = Math.ceil(food(S) / 2); h.took = n ? 'meat' : 'her';
     if (n) { takeFood(S, n); say(S, 'hatchTook', { n }); } else if (S.stranger.state === 'in') { S.stranger.state = 'taken'; say(S, 'hatchTookHer'); } else { die(S, 'hatch', 'hatch'); return; }
     h.phase = 'feeding'; h.t = h.total = h.took === 'her' ? 3.4 : 2.4;
-  } else S.hatch = { phase: 'away', t: between(S, 50, 88) };
+  } else S.hatch = { phase: 'away', t: between(S, 50, 88) * seldom(S) };
 }
 // The big one is drawn to light. While it is over you, the fire has to be less than it is looking for.
 // The gale. The door strains, then it goes, and what comes in is mostly snow.
@@ -480,18 +487,21 @@ export function real(S) {
 }
 // she came while you were out. she takes what she can reach, and you find out when you get back
 function robbed(S) {
-  if (S.out.lost || S.found) return; const f = S.found = { boards: S.boards > 0, n: 0, meat: 0 }; if (S.glass) S.glass = false; if (S.boards) S.boards = 0; else { f.n = Math.min(8, S.wood); S.wood -= f.n; if (!f.n && food(S)) { f.meat = Math.min(2, food(S)); takeFood(S, f.meat); } }
-  say(S, 'herWhileOut');
+  if (S.out.lost || S.found) return; const f = S.found = { glass: S.glass, boards: S.boards > 0, n: 0, meat: 0 }; if (S.glass) S.glass = false; if (S.boards) S.boards = 0; else { f.n = Math.min(8, S.wood); S.wood -= f.n; if (!f.n && food(S)) { f.meat = Math.min(2, food(S)); takeFood(S, f.meat); } }
+  say(S, 'herWhileOut', { how: f.glass ? 'glass' : f.boards ? 'boards' : 'feet' });
 }
 function stepHer(S, dt) {
   const h = S.her;
   if (h.phase === 'away') {
     if (hour(S) < herHour(S)) return;
-    h.t -= dt; if (h.t <= 0 && ((S.hatch.phase !== 'away' && !(S.hatch.phase === 'creak' && !S.hatch.fake && S.t > NIGHT * 0.5 && !S.moon.bolt)) || (S.knock && (S.knock.fake || S.t < NIGHT * 0.3)) || S.gale.phase !== 'away' || S.gob.latch || S.gob.in.length)) h.t = 2; if (h.t <= 0) { if (S.out) { h.t = between(S, 60, 90); robbed(S); return; } h.phase = 'near'; h.t = between(S, 2.6, 5); say(S, 'herNear'); }
+    h.t -= dt; if (h.t <= 0 && ((S.hatch.phase !== 'away' && !(S.hatch.phase === 'creak' && !S.hatch.fake && S.t > NIGHT * 0.5 && !S.moon.bolt)) || (S.knock && (S.knock.fake || S.t < NIGHT * 0.3)) || S.gale.phase !== 'away' || S.gob.latch || S.gob.in.length)) h.t = 2; if (h.t <= 0) { if (S.out) { h.t = between(S, 60, 90); robbed(S); return; } h.phase = 'near'; h.t = between(S, 2.6, 5); h.points = S.mode && S.i > 2 && has(S, 'hatch') && S.hatch.phase === 'away' && !S.moon.bolt && chance(S, 0.35); say(S, 'herNear', { points: h.points }); }
     return;
   }
   h.t -= h.phase === 'reach' ? dt * D(S).quick : dt;
   if (h.t > 0) return;
+  if (h.phase === 'near' && h.points && S.hatch.phase === 'away') {     // they have started to help each other
+    S.her = { phase: 'away', t: between(S, 48, 80) * seldom(S) }; S.lifts = (S.lifts || 0) + 1; S.hatch = { phase: 'creak', t: 0.9 }; say(S, 'hatchCreak'); return;
+  }
   if (h.phase === 'near') {
     if (S.glass && !h.fake) { S.glass = false; say(S, 'glass'); }
     h.phase = 'reach'; h.t = h.total = S.boards ? 5.2 : 4.2; say(S, 'herReach', { fake: h.fake });
@@ -500,7 +510,7 @@ function stepHer(S, dt) {
     if (S.boards) { S.wood = Math.max(0, S.wood); S.boards = 0; h.phase = 'tear'; h.t = 3; say(S, 'herTears'); }
     else if (S.wood >= 8) { S.wood -= 8; h.phase = 'take'; h.t = 3.2; say(S, 'herTakes', { n: 8 }); }
     else { die(S, 'her', 'her'); return; }
-  } else { h.phase = 'away'; h.t = between(S, 48, 80); say(S, 'herGone'); }
+  } else { h.phase = 'away'; h.t = between(S, 48, 80) * seldom(S); say(S, 'herGone'); }
 }
 
 /* ------------------------------------------------------------- time */
@@ -516,7 +526,7 @@ export function step(S, dt) {
     else if (stage(S) < was) say(S, 'fireSinks', { stage: stage(S) });
     if (S.fuel < 11 && !S.low) { S.low = true; say(S, 'fireLow'); } else if (S.fuel > 20) S.low = false;
   } else if (!S.out && (S.t > 6 || S.dark > 0)) {            // the dark is a thing that happens to a room with you in it
-    S.dark += dt; if (S.dark >= DARK + (S.t < 40 ? 14 : 0)) return die(S, 'dark', 'dark');
+    S.dark += dt; if (S.dark >= DARK + (S.t < 40 ? 14 : 0)) return die(S, 'dark', S.wood > 0 ? 'dark' : S.porch + (S.shed || 0) > 0 ? 'darkFar' : 'darkBare');
   }
   // the body
   S.belly = Math.max(0, S.belly - dt / 80 * D(S).hunger * (S.sick > 0 ? 2.5 : 1));
@@ -530,11 +540,13 @@ export function step(S, dt) {
   for (const tr of S.traps) tr.since += dt;
   // the stranger
   if (S.stranger.state === 'in') {
-    S.stranger.hunger += dt;
+    if (!(S.out && S.stranger.hunger > 236)) S.stranger.hunger += dt;                     // it never happens while you are not there to see it
     const asks = [110, 160, 205][S.stranger.asked];
-    if (asks && S.stranger.hunger > asks) { S.stranger.asked++; say(S, 'strangerAsks', { n: S.stranger.asked }); }
+    if (asks && !S.out && S.stranger.hunger > asks) { S.stranger.asked++; say(S, 'strangerAsks', { n: S.stranger.asked }); }
     if (S.stranger.hunger > 240) { S.stranger.state = 'dead'; S.stranger.asked = 0; S.diedOn = S.i || 0; say(S, 'strangerDies'); }
   }
+  // late on, the wind brings a bough or two down, a long way out
+  if (S.forest && S.fell < 2 && S.t / HOUR > [3.2, 5.3][S.fell]) { S.fell++; const M = MODES[S.mode].forest; { const d = S.fell === 1 ? 4 : 5; S.forest[d] = Math.min(M[d], S.forest[d] + 1); } say(S, 'bough'); }
   // the door
   if (S.knock) {
     const k = S.knock; k.t -= dt;
@@ -564,7 +576,7 @@ export const DAYS = {
   cut: { can: (S) => S.forest.some((n) => n > 0), do: (S) => { let n = 0; for (let k = 0, d = DEEPEST; k < 2 && d > 0;) { if (S.forest[d] > 0) { S.forest[d]--; S.felled = S.felled || [0, 0, 0, 0, 0, 0]; S.felled[d]++; n += yieldAt(S, d); k++; } else d--; } stow(S, n); return { n }; } },
   traps: { can: () => true, do: (S) => { const had = S.traps.length, n = 1 + had; for (let i = 0; i < n; i++) S.cooked.push(330); const blood = had ? 1 + (had > 2 ? 1 : 0) : 0; S.blood += blood; S.traps = (S.ch === 'oneTrap' ? [0] : [0, 1]).map(() => ({ since: 30, uses: 3 })); return { n, blood }; } },
   mend: { can: (S) => S.boards < 3 && S.ch !== 'noBoards' && S.wood + S.porch + (S.shed || 0) >= 2, do: (S) => { spend(S, 2); S.boards = 3; return {}; } },
-  sit: { can: (S) => S.stranger.state === 'in' && S.sat !== S.night, do: (S) => { S.trust++; S.sat = S.night; S.stranger.hunger = Math.max(0, S.stranger.hunger - 60); return { next: S.nights[S.i + 1] }; } },
+  sit: { can: (S) => S.stranger.state === 'in' && S.sat !== S.night, do: (S) => { S.trust++; S.sat = S.night; const ate = S.cooked.length > 0; if (ate) S.cooked.shift(); S.stranger.hunger = ate ? 0 : Math.max(0, S.stranger.hunger - 60); return { next: S.nights[S.i + 1], ate }; } },
 };
 // something left tracks. following them is never what you need most, and it is always the only way to know
 DAYS.follow = { can: (S) => S.nights[S.i + 1] > 1, do: (S) => { const k = S.nights[S.i + 1], f = { 2: { blood: 2 }, 3: { logs: 7 }, 4: { meat: 2, blood: 1 }, 5: { logs: 5, meat: 1 }, 6: { logs: 9 }, 7: { blood: 3 } }[k] || {}; if (f.logs) stow(S, f.logs); S.blood += f.blood || 0; for (let i = 0; i < (f.meat || 0); i++) S.cooked.push(300); return { next: k, ...f }; } };
@@ -574,7 +586,7 @@ export function startDay(S) {
   if (S.phase !== 'dawn' || lastNight(S)) return false; const M = MODES[S.mode];
   S.kept.push(S.score.total); S.phase = 'day'; S.hatch = { phase: 'away', t: 99 }; S.big.phase = 'away'; S.gale.phase = 'away'; S.gob.in = []; S.gob.latch = S.gob.soot = S.gob.stare = 0; S.left = S.ch === 'shortDays' ? 1 : 2; S.did = []; S.fuelDay = 0;
   S.forest = S.forest.map((n, d) => Math.min(M.forest[d], D(S).trees, n + M.grow[d]));                 // the wind brings down a bough or two
-  const eat = M.day + D(S).day, short = spend(S, eat); S.cold = short > 0; if (S.cold) { S.lit = false; S.fuel = 0; } S.burnt = eat - short;              // the house has to be kept warm by day as well
+  const eat = M.day + D(S).day, short = spend(S, eat); S.cold = short > 0; if (S.cold) { S.lit = false; S.fuel = 0; S.wentOut = true; } S.burnt = eat - short;              // the house has to be kept warm by day as well
   for (let i = S.raw.length; i > 0; i--) S.cooked.push(300); S.raw = []; S.cooked = S.cooked.map((x) => x - 60).filter((x) => x > 0); S.cooking = null; S.sick = 0; S.belly = Math.max(1, S.belly - 1);
   if (S.stranger.state === 'refused') S.stranger.state = S.stranger.twice ? 'gone' : 'none', S.stranger.twice = true;
   if (['dead', 'taken'].includes(S.stranger.state)) S.lostHer = S.stranger.state;
@@ -586,7 +598,7 @@ export function dayAct(S, k) {
 }
 export function nextNight(S) {
   if (S.phase !== 'day') return false;
-  S.i++; S.night = S.nights[S.i]; S.glass = S.glass && S.boards === 0; startNight(S); S.lifts = Math.min(1, S.lifts || 0); S.gob.held = 0; S.dark = 0; S.starve = 0;
+  S.i++; S.night = S.nights[S.i]; if (S.ch === 'noVisitors' && S.i >= 2) S.axe = true; S.glass = S.glass && S.boards === 0; startNight(S); S.lifts = Math.min(1, S.lifts || 0); S.gob.held = 0; S.dark = 0; S.starve = 0; S.stranger.hunger = Math.min(S.stranger.hunger, 140); S.stranger.asked = 0;
   if (S.cold) { S.fuel = 0; S.lit = false; } else { S.lit = true; S.fuel = Math.max(46, S.fuel); } S.low = false; say(S, 'dusk', { night: S.night, i: S.i }); return true;
 }
 
@@ -602,7 +614,7 @@ export function ending(S) {
 export function score(S) {
   const rows = [
     S.mode ? ['nights', S.nights.length, 100] : ['the night', '', 100],
-    ['logs kept', S.wood + (S.shed || 0) + S.porch, 5], ['strips of meat', food(S), 6], ['jars of blood', S.blood, 10],
+    ['logs kept', S.wood + (S.shed || 0) + S.porch, 5], ['strips of meat', food(S), 6], ['jars of blood', S.blood, 3],
     ['she is still here', S.stranger.state === 'in' ? 1 : 0, 60], ['the shed stands', S.shed !== null ? 1 : 0, 80],
     ['a fire still burning', stage(S), 10],
   ];

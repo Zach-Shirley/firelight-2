@@ -598,7 +598,7 @@ export function dayAct(S, k) {
 }
 export function nextNight(S) {
   if (S.phase !== 'day') return false;
-  S.i++; S.night = S.nights[S.i]; if (S.ch === 'noVisitors' && S.i >= 2) S.axe = true; S.glass = S.glass && S.boards === 0; startNight(S); S.lifts = Math.min(1, S.lifts || 0); S.gob.held = 0; S.dark = 0; S.starve = 0; S.stranger.hunger = Math.min(S.stranger.hunger, 140); S.stranger.asked = 0;
+  S.i++; S.night = S.nights[S.i]; if (S.ch === 'noVisitors' && S.i >= 2) S.axe = true; S.glass = S.glass && S.boards === 0; startNight(S); S.lifts = Math.min(1, S.lifts || 0); S.gob.held = 0; S.dark = 0; S.starve = 0; S.stranger.hunger = Math.min(S.stranger.hunger, 95); S.stranger.asked = 0;
   if (S.cold) { S.fuel = 0; S.lit = false; } else { S.lit = true; S.fuel = Math.max(46, S.fuel); } S.low = false; say(S, 'dusk', { night: S.night, i: S.i }); return true;
 }
 

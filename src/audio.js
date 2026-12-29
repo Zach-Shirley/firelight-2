@@ -13,6 +13,9 @@ export const step = (run) => play(run ? 'snowrun' : 'snowstep', { vol: run ? 1.1
 export const sub = () => play('heartbeat', { vol: 0.9 });
 export const chase = () => { for (let i = 0; i < 7; i++) setTimeout(() => play('bigstep', { vol: 0.35 + i * 0.13, rate: 1.05, lowpass: 600 + i * 350, wet: 0.35 }), i * 340); };
 export const scare = () => play('stinger', { vol: 1.1 });
+export const wires = () => (ready ? V1.audioOut() : null);
+export const isOn = () => on && !muted;
+export const duck = (k) => { if (ready) V1.setMusicDuck(k); };
 export const hidden = (h) => { if (ready) V1.setHidden(h); };
 export function toggle() { on = !on; if (ready) V1.setEnabled(on); return on; }
 export function toggleMusic() { music = !music; if (ready) V1.setMusicEnabled(music); return music; }
